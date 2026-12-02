@@ -58,6 +58,8 @@ class OpenCodeClient:
             base_url=self.base_url,
             headers=self._headers(),
             timeout=self.timeout,
+            # The server is always local; never route through system proxies.
+            trust_env=False,
         )
 
     async def get(self, path: str) -> t.Any:
