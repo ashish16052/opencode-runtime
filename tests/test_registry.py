@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import stat
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -144,6 +145,7 @@ async def test_list_all_returns_all_entries():
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes")
 async def test_entry_file_created_with_permissions_600():
     entry = make_entry()
     registry.write(entry)
