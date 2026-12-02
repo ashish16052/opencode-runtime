@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- Windows: exiting `OpenCodeRuntime` raised `CancelledError` / `KeyboardInterrupt` without Ctrl+C being pressed. The opencode server now starts in its own process group and is stopped with `TerminateProcess` instead of POSIX signals (#5, reported by @kuzyara)
+- Windows: process-group helpers no longer call `os.killpg` / `os.getpgid` / `SIGKILL`, which don't exist on Windows
+- Windows: spawn the resolved `opencode` path so npm's `.cmd` shim is found
+- HTTP client ignores system proxy settings (`trust_env=False`); the server is always on `127.0.0.1`, and proxies could reject local requests with 403 (#5)
+
+### Changed
+- CI runs tests on Linux, macOS and Windows with Python 3.10 and 3.14
+
 ## [0.5.0]
 
 ### Added

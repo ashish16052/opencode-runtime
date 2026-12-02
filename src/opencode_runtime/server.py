@@ -13,7 +13,6 @@ import json
 import os
 import secrets
 import shutil
-import signal
 import socket
 import uuid
 from dataclasses import dataclass
@@ -271,7 +270,7 @@ class ServerManager:
             return False
 
         assert entry.pid is not None
-        if not process.kill_group(entry.pid, signal.SIGTERM):
+        if not process.kill_tree(entry.pid):
             await forget()
             return False
 
@@ -279,7 +278,7 @@ class ServerManager:
             await forget()
             return True
 
-        process.kill_group(entry.pid, signal.SIGKILL)
+        process.kill_tree(entry.pid, force=True)
         if await process.wait_until_dead(entry.pid, entry.pid_start_time, timeout=2.0):
             await forget()
             return True
@@ -414,7 +413,8 @@ class ServerManager:
         user_id: str | None = None,
     ) -> _ManagedServer:
         """Start a new OpenCode instance and return a _ManagedServer."""
-        if shutil.which("opencode") is None:
+        opencode_bin = shutil.which("opencode")
+        if opencode_bin is None:
             raise OpenCodeNotFoundError(
                 "opencode binary not found on PATH. Install it with: npm install -g opencode-ai"
             )
@@ -433,8 +433,10 @@ class ServerManager:
         else:
             output = asyncio.subprocess.DEVNULL
 
+        # Spawn the resolved path: on Windows npm installs opencode as a
+        # .cmd shim, which CreateProcess won't find from the bare name.
         proc = await process.spawn(
-            "opencode",
+            opencode_bin,
             "serve",
             "--hostname",
             "127.0.0.1",

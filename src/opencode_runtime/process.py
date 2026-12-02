@@ -12,6 +12,8 @@ from __future__ import annotations
 import asyncio
 import os
 import signal
+import subprocess
+import sys
 from typing import Any
 
 import psutil
@@ -20,11 +22,26 @@ import psutil
 async def spawn(
     *args: str, cwd: str, env: dict[str, str], output: Any
 ) -> asyncio.subprocess.Process:
-    """Start a subprocess as its own process group leader.
+    """Start a subprocess detached from the caller's process group.
 
-    start_new_session=True means kill_group() reaches children the process
-    spawns too, not just the pid we hold.
+    POSIX: start_new_session=True makes the child a process group leader,
+    so kill_tree() reaches the processes it spawns too.
+
+    Windows: CREATE_NEW_PROCESS_GROUP keeps the child out of the caller's
+    console process group, so console control events raised around the
+    child (Ctrl+C, Ctrl+Break) are not delivered to the caller as a
+    KeyboardInterrupt.
     """
+    if sys.platform == "win32":
+        return await asyncio.create_subprocess_exec(
+            *args,
+            cwd=cwd,
+            env=env,
+            stdout=output,
+            stderr=output,
+            stdin=asyncio.subprocess.DEVNULL,
+            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,
+        )
     return await asyncio.create_subprocess_exec(
         *args,
         cwd=cwd,
@@ -76,25 +93,50 @@ def is_same(pid: int | None, started_at: float | None) -> bool:
     return start_time(pid) == started_at
 
 
-def kill_group(pid: int, sig: int) -> bool:
-    """Send sig to pid's process group. Returns False if it's already gone."""
+def kill_tree(pid: int, *, force: bool = False) -> bool:
+    """Stop pid and the processes it spawned. Returns False if it's already gone.
+
+    force=False asks politely (SIGTERM); force=True does not (SIGKILL).
+
+    POSIX signals the whole process group created by spawn(). Windows has
+    no process groups or signals in that sense, so it walks the process
+    tree with psutil and uses TerminateProcess, which never raises a
+    console control event.
+    """
+    if sys.platform != "win32":
+        sig = signal.SIGKILL if force else signal.SIGTERM
+        try:
+            os.killpg(os.getpgid(pid), sig)
+            return True
+        except (ProcessLookupError, PermissionError):
+            return False
+
     try:
-        os.killpg(os.getpgid(pid), sig)
-        return True
-    except (ProcessLookupError, PermissionError):
+        root = psutil.Process(pid)
+        procs = [*root.children(recursive=True), root]
+    except psutil.NoSuchProcess:
         return False
+    for proc in procs:
+        try:
+            if force:
+                proc.kill()
+            else:
+                proc.terminate()
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
+            pass
+    return True
 
 
 async def terminate(process: asyncio.subprocess.Process) -> None:
     """Terminate a process group gracefully, kill if it doesn't exit within 5s."""
     if process.returncode is not None:
         return  # already exited
-    if not kill_group(process.pid, signal.SIGTERM):
+    if not kill_tree(process.pid):
         return  # already dead
     try:
         await asyncio.wait_for(process.wait(), timeout=5.0)
     except asyncio.TimeoutError:
-        kill_group(process.pid, signal.SIGKILL)
+        kill_tree(process.pid, force=True)
 
 
 async def wait_until_dead(pid: int, started_at: float | None, timeout: float) -> bool:
