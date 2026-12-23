@@ -1,6 +1,8 @@
 # opencode-runtime
+[![PyPI Downloads](https://static.pepy.tech/personalized-badge/opencode-runtime?period=total&units=INTERNATIONAL_SYSTEM&left_color=BLACK&right_color=GREEN&left_text=downloads)](https://pepy.tech/projects/opencode-runtime)
 
-**Embed OpenCode in your Python application.**
+
+**Embed OpenCode in your Python application.** 
 
 OpenCode is a great CLI coding agent. But to embed it in a product, SaaS
 backend, or multi-user automation system, you need more than a CLI process.
