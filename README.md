@@ -1,6 +1,6 @@
 # opencode-runtime
+[![PyPI](https://img.shields.io/pypi/v/opencode-runtime)](https://pypi.org/project/opencode-runtime/)
 [![PyPI Downloads](https://static.pepy.tech/personalized-badge/opencode-runtime?period=total&units=INTERNATIONAL_SYSTEM&left_color=BLACK&right_color=GREEN&left_text=downloads)](https://pepy.tech/projects/opencode-runtime)
-
 
 **Embed OpenCode in your Python application.** 
 
